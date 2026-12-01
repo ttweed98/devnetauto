@@ -13,6 +13,7 @@ export const SITE = {
   url: 'https://devnetauto.com',
   nav: [
     { label: 'writing', href: '/' },
+    { label: 'lab', href: '/lab' },
     { label: 'about', href: '/about' },
     { label: 'rss', href: '/rss.xml' },
   ],

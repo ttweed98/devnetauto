@@ -1,0 +1,297 @@
+---
+import Base from '../layouts/Base.astro';
+
+// ------------------------------------------------------------------
+// Everything that changes as the build progresses lives here.
+// Update a phase's status, add a log entry, set the video, push.
+// ------------------------------------------------------------------
+
+// Flip to true (and check the URL) once the GitHub repo is public.
+const repo = {
+  public: false,
+  url: 'https://github.com/ttweed98/netops-reference-lab',
+};
+
+// Set to a YouTube embed URL (https://www.youtube-nocookie.com/embed/<id>)
+// when the 5-minute demo is recorded.
+const demoEmbed = '';
+
+// status: 'done' | 'active' | 'next'
+const phases = [
+  { n: 0, name: 'Repo, design and standards', status: 'done' },
+  { n: 1, name: 'Topology in containerlab', status: 'active' },
+  { n: 2, name: 'Nautobot as source of truth', status: 'next' },
+  { n: 3, name: 'TACACS+ and NTP services', status: 'next' },
+  { n: 4, name: 'Config generation and deploy', status: 'next' },
+  { n: 5, name: 'Backups to Git', status: 'next' },
+  { n: 6, name: 'Telemetry and dashboard', status: 'next' },
+  { n: 7, name: 'README and recorded demo', status: 'next' },
+];
+
+// Newest first.
+const log = [
+  {
+    date: '2026-12-01',
+    phase: 0,
+    title: 'Design first, with every decision sourced',
+    body: 'Settled the topology and a numbering scheme where an address tells you the site and the purpose: 10.<site>.<vlan>.x, AS 6500<site>. Checked every design choice against the IETF RFCs, NSA hardening guidance, DISA STIGs, and Cisco and Arista design guides, and adopted the gaps they found: a management VRF, a dedicated native VLAN, BGP session hardening with BFD, two TACACS+ servers and two NTP servers. Pinned every tool version.',
+  },
+];
+
+const statusLabel = { done: 'done', active: 'in progress', next: 'planned' };
+const doneCount = phases.filter((p) => p.status === 'done').length;
+---
+
+<Base
+  title="NetOps Reference Lab"
+  description="A public, standards-based network automation lab: Nautobot as source of truth, generated configs, Git backups and streaming telemetry on an Arista cEOS WAN. Built in the open."
+>
+  <article class="article lab">
+    <div class="wrap">
+      <header class="article-head">
+        <div class="meta">
+          <span>netops-reference-lab</span>
+          <span>v1</span>
+          <span class="tag">{doneCount}/{phases.length} phases done</span>
+        </div>
+        <h1>NetOps Reference Lab</h1>
+        <p class="dek">
+          A data center and five branch sites, built so that the source of
+          truth drives everything: add a site in Nautobot, and the config,
+          the deployment, the backup and the monitoring follow.
+        </p>
+      </header>
+
+      <section class="demo" aria-labelledby="demo-h">
+        <h2 id="demo-h" class="section">demo/</h2>
+        {demoEmbed ? (
+          <div class="video">
+            <iframe
+              src={demoEmbed}
+              title="NetOps Reference Lab: 5-minute demo"
+              loading="lazy"
+              allow="accelerometer; encrypted-media; picture-in-picture"
+              allowfullscreen
+            ></iframe>
+          </div>
+        ) : (
+          <div class="video placeholder">
+            <p class="mono">$ ./demo.sh --record</p>
+            <p>The 5-minute demo is recorded when v1 is complete. Until then, follow the build below.</p>
+          </div>
+        )}
+      </section>
+
+      <div class="prose">
+        <h2>What the demo shows</h2>
+        <ol class="flow">
+          <li><strong>Intent.</strong> A new branch site is added in Nautobot: site, devices, IP space, BGP.</li>
+          <li><strong>Generate.</strong> Its configuration renders from that data through version-controlled templates.</li>
+          <li><strong>Deploy.</strong> The router is configured with no hand-typed lines.</li>
+          <li><strong>Record.</strong> The backup job commits the new config to Git as a readable diff.</li>
+          <li><strong>Observe.</strong> The dashboard shows the site come up and its BGP sessions go green.</li>
+        </ol>
+
+        <h2>Architecture</h2>
+        <figure class="diagram">
+          <img
+            src="/lab/topology-v1.svg"
+            alt="Topology: two data center cores in AS 65000, five dual-homed branch routers in AS 65001 to 65005, each with a LAN host, all on an out-of-band management network with the lab services."
+            width="920"
+            height="640"
+            loading="lazy"
+          />
+        </figure>
+        <p>
+          An enterprise WAN in hub-and-spoke form: every branch is dual-homed
+          to two data center cores over eBGP, so either core can fail without
+          cutting a site off. All devices are managed out of band.
+        </p>
+
+        <h2>Read an address, know where you are</h2>
+        <p>The numbering is a rule, not a list. The site number appears in the address, the AS number and the management address.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Example</th><th>Reads as</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>10.3.40.10</code></td><td>Site 3, VLAN 40 (voice), host .10</td></tr>
+              <tr><td><code>10.3.0.1</code></td><td>Site 3 router loopback</td></tr>
+              <tr><td><code>10.3.1.0/31</code></td><td>Site 3 WAN link to core 1</td></tr>
+              <tr><td><code>AS 65003</code></td><td>Site 3</td></tr>
+              <tr><td><code>10.255.3.1</code></td><td>Site 3 router, out-of-band management</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>Built to published standards</h2>
+        <p>Every design and hardening decision cites its source. A few of them:</p>
+        <ul>
+          <li><strong>BGP session protection:</strong> per-neighbor authentication, TTL security, route limits and prefix filters, from RFC 7454 (BGP Operations and Security).</li>
+          <li><strong>Out-of-band management</strong> in a dedicated management VRF, from NSA guidance and the DISA Arista STIG.</li>
+          <li><strong>VLAN hygiene:</strong> VLAN 1 unused, a native VLAN used only for trunking, unused ports parked and shut, from NSA Network Infrastructure Security Guidance.</li>
+          <li><strong>AAA</strong> through two TACACS+ servers with a local account for emergencies only, also from NSA guidance.</li>
+          <li><strong>Addressing:</strong> <code>/31</code> point-to-point links (RFC 3021) and private ASNs (RFC 6996).</li>
+        </ul>
+
+        <h2>Stack</h2>
+        <ul class="stack">
+          <li><span>Network</span> Arista cEOS 4.34 on containerlab 0.83</li>
+          <li><span>Source of truth</span> Nautobot 3.2</li>
+          <li><span>Automation</span> Python 3.13, Nornir, Jinja2</li>
+          <li><span>Services</span> TACACS+ (built from upstream source), NTP</li>
+          <li><span>Telemetry</span> gNMI streaming with gnmic, Prometheus, Grafana</li>
+          <li><span>Change control</span> Git, with every running config backed up as a diff</li>
+        </ul>
+        <p class="note">
+          Vendor images are never published. The repository explains how to
+          bring your own.
+        </p>
+      </div>
+
+      <section class="progress" aria-labelledby="progress-h">
+        <h2 id="progress-h" class="section">build/</h2>
+        <ol class="phases">
+          {phases.map((p) => (
+            <li class={`phase ${p.status}`}>
+              <span class="num">{p.n}</span>
+              <span class="name">{p.name}</span>
+              <span class="status">{statusLabel[p.status]}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section class="log" aria-labelledby="log-h">
+        <h2 id="log-h" class="section">log/</h2>
+        {log.map((e) => (
+          <div class="entry">
+            <span class="gutter" aria-hidden="true">+</span>
+            <div class="body">
+              <h3 class="title">{e.title}</h3>
+              <div class="meta">
+                <span>{e.date}</span>
+                <span class="tag">#phase-{e.phase}</span>
+              </div>
+              <p class="dek">{e.body}</p>
+            </div>
+          </div>
+        ))}
+      </section>
+
+      <p class="repo meta">
+        {repo.public ? (
+          <a href={repo.url}>source: github.com/ttweed98/netops-reference-lab</a>
+        ) : (
+          <span>source: repository goes public as the build progresses</span>
+        )}
+      </p>
+    </div>
+  </article>
+</Base>
+
+<style>
+  .lab .section {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    letter-spacing: 0.05em;
+    color: var(--ink-faint);
+    font-weight: 500;
+    margin: 2.5rem 0 1rem;
+  }
+  .lab .section::before { content: none; }
+
+  /* demo */
+  .video {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--code-bg);
+  }
+  .video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .video.placeholder {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 1.5rem clamp(1.25rem, 5vw, 3rem);
+    color: #c9d4de;
+  }
+  .video.placeholder p { margin: 0.3rem 0; max-width: 38ch; }
+  .video.placeholder .mono {
+    font-family: var(--font-mono);
+    font-size: 0.9rem;
+    color: #5ccad3;
+  }
+
+  /* flow */
+  .flow { padding-left: 1.3rem; }
+  .flow li::marker { font-family: var(--font-mono); color: var(--accent); }
+
+  /* diagram */
+  .diagram { margin: 1.5rem 0 0; }
+  .diagram img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+
+  /* table */
+  .table-wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+  th, td { text-align: left; padding: 0.55rem 0.75rem; border-bottom: 1px solid var(--line-soft); }
+  th {
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    font-weight: 500;
+    color: var(--ink-faint);
+    border-bottom-color: var(--line);
+  }
+
+  /* stack */
+  .stack { list-style: none; padding: 0; }
+  .stack li { display: grid; grid-template-columns: 9.5rem 1fr; gap: 1rem; }
+  .stack li span {
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    color: var(--ink-faint);
+    padding-top: 0.15rem;
+  }
+  .note { color: var(--ink-soft); font-size: 0.95rem; }
+
+  /* phases */
+  .phases { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--line); }
+  .phase {
+    display: grid;
+    grid-template-columns: 2rem 1fr auto;
+    gap: 1rem;
+    align-items: baseline;
+    padding: 0.7rem 0;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .phase .num { font-family: var(--font-mono); color: var(--ink-faint); }
+  .phase .status { font-family: var(--font-mono); font-size: 0.76rem; color: var(--ink-faint); }
+  .phase.done .status { color: var(--add); }
+  .phase.done .status::before { content: '+ '; }
+  .phase.active .name { font-weight: 600; }
+  .phase.active .status { color: var(--accent); }
+  .phase.active .status::before { content: '> '; }
+  .phase.next .name { color: var(--ink-soft); }
+
+  /* log reuses the home page entry style */
+  .log .entry { border-top: 1px solid var(--line-soft); }
+  .log .entry .dek { margin-top: 0.6rem; }
+
+  .repo { margin-top: 2.5rem; }
+  .repo a { color: var(--accent); text-decoration: none; }
+
+  @media (max-width: 34rem) {
+    .stack li { grid-template-columns: 1fr; gap: 0; }
+    .phase { grid-template-columns: 1.5rem 1fr; }
+    .phase .status { grid-column: 2; }
+  }
+</style>
