@@ -2,44 +2,25 @@
 import Base from '../layouts/Base.astro';
 
 // ------------------------------------------------------------------
-// Everything that changes as the build progresses lives here.
-// Update a phase's status, add a log entry, set the video, push.
+// Phases and the build log come from status.json in the lab repo (below).
+// Only the demo video and the repo link are set here.
 // ------------------------------------------------------------------
 
-// Flip to true (and check the URL) once the GitHub repo is public.
+// The lab repository is public. Build status is read from its status.json.
 const repo = {
-  public: false,
+  public: true,
   url: 'https://github.com/ttweed98/netops-reference-lab',
 };
+
+// Build status lives in the lab repo, not here: updating it is part of a
+// normal lab commit. The browser reads it on every visit (GitHub caches the
+// file for up to ~5 minutes). If it can't be read, the page says so instead
+// of showing old data as current.
+const statusUrl = 'https://raw.githubusercontent.com/ttweed98/netops-reference-lab/main/status.json';
 
 // Set to a YouTube embed URL (https://www.youtube-nocookie.com/embed/<id>)
 // when the 5-minute demo is recorded.
 const demoEmbed = '';
-
-// status: 'done' | 'active' | 'next'
-const phases = [
-  { n: 0, name: 'Repo, design and standards', status: 'done' },
-  { n: 1, name: 'Topology in containerlab', status: 'active' },
-  { n: 2, name: 'Nautobot as source of truth', status: 'next' },
-  { n: 3, name: 'TACACS+ and NTP services', status: 'next' },
-  { n: 4, name: 'Config generation and deploy', status: 'next' },
-  { n: 5, name: 'Backups to Git', status: 'next' },
-  { n: 6, name: 'Telemetry and dashboard', status: 'next' },
-  { n: 7, name: 'README and recorded demo', status: 'next' },
-];
-
-// Newest first.
-const log = [
-  {
-    date: '2026-12-01',
-    phase: 0,
-    title: 'Design first, with every decision sourced',
-    body: 'Settled the topology and a numbering scheme where an address tells you the site and the purpose: 10.<site>.<vlan>.x, AS 6500<site>. Checked every design choice against the IETF RFCs, NSA hardening guidance, DISA STIGs, and Cisco and Arista design guides, and adopted the gaps they found: a management VRF, a dedicated native VLAN, BGP session hardening with BFD, two TACACS+ servers and two NTP servers. Pinned every tool version.',
-  },
-];
-
-const statusLabel = { done: 'done', active: 'in progress', next: 'planned' };
-const doneCount = phases.filter((p) => p.status === 'done').length;
 ---
 
 <Base
@@ -52,7 +33,7 @@ const doneCount = phases.filter((p) => p.status === 'done').length;
         <div class="meta">
           <span>netops-reference-lab</span>
           <span>v1</span>
-          <span class="tag">{doneCount}/{phases.length} phases done</span>
+          <span class="tag" id="lab-done">status loading</span>
         </div>
         <h1>NetOps Reference Lab</h1>
         <p class="dek">
@@ -150,34 +131,18 @@ const doneCount = phases.filter((p) => p.status === 'done').length;
         </p>
       </div>
 
-      <section class="progress" aria-labelledby="progress-h">
+      <section class="progress" aria-labelledby="progress-h" data-status-url={statusUrl}>
         <h2 id="progress-h" class="section">build/</h2>
-        <ol class="phases">
-          {phases.map((p) => (
-            <li class={`phase ${p.status}`}>
-              <span class="num">{p.n}</span>
-              <span class="name">{p.name}</span>
-              <span class="status">{statusLabel[p.status]}</span>
-            </li>
-          ))}
-        </ol>
+        <p class="source meta" id="lab-source">reading status.json from the lab repository…</p>
+        <ol class="phases" id="lab-phases"></ol>
+        <noscript>
+          <p class="note">Build status is read live from the lab repository. <a href={repo.url}>See status.json on GitHub.</a></p>
+        </noscript>
       </section>
 
       <section class="log" aria-labelledby="log-h">
         <h2 id="log-h" class="section">log/</h2>
-        {log.map((e) => (
-          <div class="entry">
-            <span class="gutter" aria-hidden="true">+</span>
-            <div class="body">
-              <h3 class="title">{e.title}</h3>
-              <div class="meta">
-                <span>{e.date}</span>
-                <span class="tag">#phase-{e.phase}</span>
-              </div>
-              <p class="dek">{e.body}</p>
-            </div>
-          </div>
-        ))}
+        <div id="lab-log"></div>
       </section>
 
       <p class="repo meta">
@@ -190,6 +155,81 @@ const doneCount = phases.filter((p) => p.status === 'done').length;
     </div>
   </article>
 </Base>
+
+<script>
+  // Reads status.json from the lab repo and renders the build/ and log/ sections.
+  // Unknown is never shown as current: on any failure the page says "status unknown".
+  const section = document.querySelector('[data-status-url]');
+  const url = section.dataset.statusUrl;
+  const phasesEl = document.getElementById('lab-phases');
+  const logEl = document.getElementById('lab-log');
+  const sourceEl = document.getElementById('lab-source');
+  const doneEl = document.getElementById('lab-done');
+  const STATUS = { done: 'done', active: 'in progress', next: 'planned' };
+
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  function valid(d) {
+    const str = (v) => typeof v === 'string' && v.length > 0;
+    return d && d.schema === 1 && str(d.updated)
+      && Array.isArray(d.phases) && d.phases.length > 0
+      && d.phases.every((p) => Number.isInteger(p.n) && str(p.name) && p.status in STATUS)
+      && Array.isArray(d.log)
+      && d.log.every((e) => str(e.date) && Number.isInteger(e.phase) && str(e.title) && str(e.body));
+  }
+
+  function render(d) {
+    d.phases.forEach((p) => {
+      const li = el('li', `phase ${p.status}`);
+      li.append(el('span', 'num', String(p.n)), el('span', 'name', p.name), el('span', 'status', STATUS[p.status]));
+      phasesEl.append(li);
+    });
+    d.log.forEach((e) => {
+      const entry = el('div', 'entry');
+      const body = el('div', 'body');
+      const meta = el('div', 'meta');
+      meta.append(el('span', '', e.date), el('span', 'tag', `#phase-${e.phase}`));
+      body.append(el('h3', 'title', e.title), meta, el('p', 'dek', e.body));
+      const gutter = el('span', 'gutter', '+');
+      gutter.setAttribute('aria-hidden', 'true');
+      entry.append(gutter, body);
+      logEl.append(entry);
+    });
+    const done = d.phases.filter((p) => p.status === 'done').length;
+    doneEl.textContent = `${done}/${d.phases.length} phases done`;
+    const fetched = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    sourceEl.textContent = `source: status.json in the lab repository · updated ${d.updated} · read at ${fetched}`;
+  }
+
+  function unknown(reason) {
+    section.classList.add('unknown');
+    doneEl.textContent = 'status unknown';
+    sourceEl.textContent = `status unknown: ${reason}. Nothing is shown rather than old data.`;
+    const li = el('li', 'phase unknown');
+    li.append(el('span', 'num', '?'), el('span', 'name', 'Build status could not be read'), el('span', 'status', 'unknown'));
+    phasesEl.append(li);
+    logEl.append(el('p', 'note', 'Log unavailable for the same reason.'));
+  }
+
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8000);
+  fetch(url, { cache: 'no-store', signal: ctrl.signal })
+    .then((r) => {
+      if (!r.ok) throw new Error(`the lab repository answered HTTP ${r.status}`);
+      return r.json();
+    })
+    .then((d) => {
+      if (!valid(d)) throw new Error('status.json is not in the expected format');
+      render(d);
+    })
+    .catch((err) => unknown(err.name === 'AbortError' ? 'the lab repository did not answer in time' : err.message))
+    .finally(() => clearTimeout(timer));
+</script>
 
 <style>
   .lab .section {
@@ -263,9 +303,9 @@ const doneCount = phases.filter((p) => p.status === 'done').length;
   }
   .note { color: var(--ink-soft); font-size: 0.95rem; }
 
-  /* phases */
+  /* phases: rows are created by the script, so they need :global() to get these styles */
   .phases { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--line); }
-  .phase {
+  .phases :global(.phase) {
     display: grid;
     grid-template-columns: 2rem 1fr auto;
     gap: 1rem;
@@ -273,25 +313,29 @@ const doneCount = phases.filter((p) => p.status === 'done').length;
     padding: 0.7rem 0;
     border-bottom: 1px solid var(--line-soft);
   }
-  .phase .num { font-family: var(--font-mono); color: var(--ink-faint); }
-  .phase .status { font-family: var(--font-mono); font-size: 0.76rem; color: var(--ink-faint); }
-  .phase.done .status { color: var(--add); }
-  .phase.done .status::before { content: '+ '; }
-  .phase.active .name { font-weight: 600; }
-  .phase.active .status { color: var(--accent); }
-  .phase.active .status::before { content: '> '; }
-  .phase.next .name { color: var(--ink-soft); }
+  .phases :global(.phase .num) { font-family: var(--font-mono); color: var(--ink-faint); }
+  .phases :global(.phase .status) { font-family: var(--font-mono); font-size: 0.76rem; color: var(--ink-faint); }
+  .phases :global(.phase.done .status) { color: var(--add); }
+  .phases :global(.phase.done .status::before) { content: '+ '; }
+  .phases :global(.phase.active .name) { font-weight: 600; }
+  .phases :global(.phase.active .status) { color: var(--accent); }
+  .phases :global(.phase.active .status::before) { content: '> '; }
+  .phases :global(.phase.next .name) { color: var(--ink-soft); }
+  .phases :global(.phase.unknown .status::before) { content: '? '; }
+  .source { margin: 0 0 0.75rem; }
+  .unknown .source { color: var(--ink-soft); }
 
   /* log reuses the home page entry style */
-  .log .entry { border-top: 1px solid var(--line-soft); }
-  .log .entry .dek { margin-top: 0.6rem; }
+  .log :global(.entry) { border-top: 1px solid var(--line-soft); }
+  .log :global(.entry .dek) { margin-top: 0.6rem; }
+  .log :global(.note) { color: var(--ink-soft); font-size: 0.95rem; }
 
   .repo { margin-top: 2.5rem; }
   .repo a { color: var(--accent); text-decoration: none; }
 
   @media (max-width: 34rem) {
     .stack li { grid-template-columns: 1fr; gap: 0; }
-    .phase { grid-template-columns: 1.5rem 1fr; }
-    .phase .status { grid-column: 2; }
+    .phases :global(.phase) { grid-template-columns: 1.5rem 1fr; }
+    .phases :global(.phase .status) { grid-column: 2; }
   }
 </style>
