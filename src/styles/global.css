@@ -300,6 +300,25 @@ body {
   background: var(--code-bg) !important;
 }
 .prose pre code { font-size: inherit; }
+.prose table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+  display: block;
+  overflow-x: auto;
+}
+.prose th, .prose td {
+  text-align: left;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+.prose th {
+  font-family: var(--font-display);
+  font-weight: 600;
+  border-bottom: 2px solid var(--line);
+}
+.prose tbody tr:last-child td { border-bottom: none; }
 
 /* ---------- footer ---------- */
 .site-footer {
