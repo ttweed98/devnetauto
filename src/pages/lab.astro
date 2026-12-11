@@ -18,8 +18,14 @@ const repo = {
 // of showing old data as current.
 const statusUrl = 'https://raw.githubusercontent.com/ttweed98/netops-reference-lab/main/status.json';
 
-// Set to a YouTube embed URL (https://www.youtube-nocookie.com/embed/<id>)
-// when the 5-minute demo is recorded.
+// Video 1: the lab tour (published 2026-12-11).
+const tour = {
+  embed: 'https://www.youtube-nocookie.com/embed/msKUZOrDr5M',
+  watch: 'https://youtu.be/msKUZOrDr5M',
+};
+
+// Video 2: set to a YouTube embed URL (https://www.youtube-nocookie.com/embed/<id>)
+// when the add-a-branch demo is recorded.
 const demoEmbed = '';
 ---
 
@@ -43,13 +49,33 @@ const demoEmbed = '';
         </p>
       </header>
 
+      <section class="demo" aria-labelledby="tour-h">
+        <h2 id="tour-h" class="section">tour/</h2>
+        <div class="video">
+          <iframe
+            src={tour.embed}
+            title="NetOps Reference Lab: lab tour"
+            loading="lazy"
+            allow="accelerometer; encrypted-media; picture-in-picture"
+            allowfullscreen
+          ></iframe>
+        </div>
+        <p class="video-note">
+          A 27-minute walkthrough: what the lab is and why, the evidence
+          dashboard, the NAF framework, the network, Nautobot, the services,
+          the standards behind them, and how a change moves through the
+          workflow. <a href={tour.watch}>Watch on YouTube</a> to jump between
+          chapters.
+        </p>
+      </section>
+
       <section class="demo" aria-labelledby="demo-h">
         <h2 id="demo-h" class="section">demo/</h2>
         {demoEmbed ? (
           <div class="video">
             <iframe
               src={demoEmbed}
-              title="NetOps Reference Lab: 5-minute demo"
+              title="NetOps Reference Lab: add-a-branch demo"
               loading="lazy"
               allow="accelerometer; encrypted-media; picture-in-picture"
               allowfullscreen
@@ -58,7 +84,7 @@ const demoEmbed = '';
         ) : (
           <div class="video placeholder">
             <p class="mono">$ ./demo.sh --record</p>
-            <p>The 5-minute demo is recorded when v1 is complete. Until then, follow the build below.</p>
+            <p>Next video: branch 5 brought up end to end, from Nautobot to green BGP. Until then, follow the build below.</p>
           </div>
         )}
       </section>
@@ -252,6 +278,12 @@ const demoEmbed = '';
     background: var(--code-bg);
   }
   .video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .video-note {
+    margin: 0.75rem 0 0;
+    font-size: 0.95rem;
+    color: var(--ink-soft);
+  }
+  .video-note a { color: var(--accent-deep); }
   .video.placeholder {
     display: flex;
     flex-direction: column;
