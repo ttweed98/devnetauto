@@ -2,10 +2,15 @@
 import Base from '../layouts/Base.astro';
 import { SITE } from '../site';
 import { getCollection } from 'astro:content';
+import { STATUS } from '../lib/projects.mjs';
 
 const posts = (await getCollection('posts', ({ data }) => !data.draft)).sort(
   (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
 );
+
+const featured = (await getCollection('projects', ({ data }) => !data.draft && data.featured))
+  .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf())
+  .slice(0, 3);
 
 const fmt = (d) =>
   d.toISOString().slice(0, 10); // YYYY-MM-DD, terminal-style
@@ -19,6 +24,27 @@ const fmt = (d) =>
       <p>{SITE.description}</p>
     </div>
   </section>
+
+  {featured.length > 0 && (
+    <section class="list projects-strip">
+      <div class="wrap">
+        <h2 class="section">projects/ <a class="all" href="/projects/">ls -a &rarr;</a></h2>
+        {featured.map((p) => (
+          <a class="entry" href={`/projects/${p.id}/`}>
+            <span class="gutter" aria-hidden="true">&gt;</span>
+            <div class="body">
+              <h3 class="title">{p.data.title}</h3>
+              <p class="dek">{p.data.summary}</p>
+              <div class="meta">
+                <span>{STATUS[p.data.status]}</span>
+                {p.data.tags.map((t) => <span class="tag">#{t}</span>)}
+              </div>
+            </div>
+          </a>
+        ))}
+      </div>
+    </section>
+  )}
 
   <section class="list">
     <div class="wrap">

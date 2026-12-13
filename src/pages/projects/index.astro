@@ -1,0 +1,83 @@
+---
+import Base from '../../layouts/Base.astro';
+import { getCollection } from 'astro:content';
+import { STATUS, byDate, actions } from '../../lib/projects.mjs';
+
+const projects = (await getCollection('projects', ({ data }) => !data.draft)).sort(byDate);
+
+// Tags with counts, most used first, for the filter row.
+const counts = {};
+projects.forEach((p) => p.data.tags.forEach((t) => (counts[t] = (counts[t] ?? 0) + 1)));
+const tags = Object.entries(counts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+---
+
+<Base
+  title="Projects"
+  description="Network automation and AI NetOps projects you can run in the browser: demos, recorded agent runs, labs and case studies."
+>
+  <section class="hero">
+    <div class="wrap wide">
+      <p class="eyebrow"><span class="add">$</span> ls projects/</p>
+      <h1>Things I've built. Most of them run in your browser.</h1>
+      <p>Demos, recorded runs of real agents, the lab, and case studies. Pick one and launch it.</p>
+    </div>
+  </section>
+
+  <section class="list">
+    <div class="wrap wide">
+      <div class="filters" role="group" aria-label="Filter projects by tag">
+        <button type="button" class="chip" aria-pressed="true" data-tag="">all <span>{projects.length}</span></button>
+        {tags.map(([t, n]) => (
+          <button type="button" class="chip" aria-pressed="false" data-tag={t}>#{t} <span>{n}</span></button>
+        ))}
+      </div>
+
+      <div class="pgrid" id="pgrid">
+        {projects.map((p) => (
+          <article class="pcard" data-tags={p.data.tags.join(' ')}>
+            <div class="cover">
+              {p.data.cover
+                ? <img src={p.data.cover} alt={p.data.coverAlt ?? ''} loading="lazy" />
+                : <div class="ph" aria-hidden="true">&gt;_</div>}
+              <span class={`status s-${p.data.status}`}>{STATUS[p.data.status]}</span>
+            </div>
+            <div class="pbody">
+              <h2><a class="stretch" href={`/projects/${p.id}/`}>{p.data.title}</a></h2>
+              <p class="dek">{p.data.summary}</p>
+              <div class="meta">{p.data.tags.map((t) => <span class="tag">#{t}</span>)}</div>
+              <div class="pactions">
+                {actions(p).slice(0, 2).map((a) => (
+                  <a class={a.primary ? 'btn' : 'btn alt'} href={a.href} {...(a.external ? { target: '_blank', rel: 'noopener' } : {})}>{a.label}</a>
+                ))}
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
+      <p class="empty" id="pempty" hidden>No projects with that tag yet.</p>
+    </div>
+  </section>
+
+  <script>
+    const chips = document.querySelectorAll('.filters .chip');
+    const cards = document.querySelectorAll('#pgrid .pcard');
+    const empty = document.getElementById('pempty');
+    const apply = (tag) => {
+      let shown = 0;
+      cards.forEach((c) => {
+        const on = !tag || (c as HTMLElement).dataset.tags!.split(' ').includes(tag);
+        (c as HTMLElement).hidden = !on;
+        if (on) shown++;
+      });
+      chips.forEach((b) => b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.tag === tag)));
+      if (empty) empty.hidden = shown > 0;
+    };
+    chips.forEach((b) => b.addEventListener('click', () => {
+      const tag = (b as HTMLElement).dataset.tag ?? '';
+      apply(tag);
+      history.replaceState(null, '', tag ? `#${tag}` : location.pathname);
+    }));
+    const start = decodeURIComponent(location.hash.slice(1));
+    if (start) apply(start);
+  </script>
+</Base>

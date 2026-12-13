@@ -1,0 +1,65 @@
+---
+import Base from '../../layouts/Base.astro';
+import { getCollection, getEntry, render } from 'astro:content';
+import { STATUS, fmt, youtubeEmbed, actions } from '../../lib/projects.mjs';
+
+export async function getStaticPaths() {
+  const projects = await getCollection('projects', ({ data }) => !data.draft);
+  return projects.map((p) => ({ params: { slug: p.id }, props: { project: p } }));
+}
+
+const { project } = Astro.props;
+const d = project.data;
+const { Content } = await render(project);
+const embed = youtubeEmbed(d.video);
+const post = d.post ? await getEntry('posts', d.post) : null;
+---
+
+<Base title={d.title} description={d.summary}>
+  <article class="article">
+    <div class="wrap">
+      <a class="back" href="/projects/">cd ../projects</a>
+      <header class="article-head">
+        <div class="meta">
+          <span class={`status inline s-${d.status}`}>{STATUS[d.status]}</span>
+          <span>{fmt(d.pubDate)}</span>
+          {d.tags.map((t) => <a class="tag" href={`/projects/#${t}`}>#{t}</a>)}
+        </div>
+        <h1>{d.title}</h1>
+        <p class="dek">{d.summary}</p>
+        <div class="pactions big">
+          {actions(project).map((a) => (
+            <a class={a.primary ? 'btn' : 'btn alt'} href={a.href} {...(a.external ? { target: '_blank', rel: 'noopener' } : {})}>{a.label}</a>
+          ))}
+        </div>
+      </header>
+
+      {d.cover && (
+        d.demo
+          ? <a class="cover-lg" href={d.demo} aria-label={`Launch ${d.title}`}><img src={d.cover} alt={d.coverAlt ?? ''} /></a>
+          : <figure class="cover-lg"><img src={d.cover} alt={d.coverAlt ?? ''} /></figure>
+      )}
+
+      {embed && (
+        <div class="pvideo">
+          <iframe src={embed} title={`${d.title}: video`} loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+        </div>
+      )}
+
+      <div class="prose">
+        <Content />
+      </div>
+
+      {post && (
+        <a class="entry related" href={`/posts/${post.id}/`}>
+          <span class="gutter" aria-hidden="true">+</span>
+          <div class="body">
+            <p class="meta"><span>related post</span></p>
+            <h3 class="title">{post.data.title}</h3>
+            <p class="dek">{post.data.description}</p>
+          </div>
+        </a>
+      )}
+    </div>
+  </article>
+</Base>

@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Automation Dashboard</title>
+<meta name="claude:search" content="A network automation dashboard demo: sign in, pick a config-generation automation, fill a short form and launch it. A progress ring, a step checklist, an automation path map and a live command console show what the run is doing, and a results panel explains errors in plain language. The run ends with a network topology map of the devices it connected to. Dark and light themes, sample data.">
+<link rel="stylesheet" href="/demos/_kit/kit.css">
+<script src="/demos/_kit/kit.js"></script>
+</head>
+<body>
+
+<header class="k-header">
+  <a class="brand" href="/"><img src="/logo-icon.svg" alt=""><span>dev<span class="net">net</span>auto</span></a>
+  <span class="sep"></span><span class="app">Automation Dashboard</span>
+  <span class="pill">Demo · sample data</span>
+  <div class="hdr-r">
+    <a class="iconbtn k-hide-sm" href="/projects/automation-dashboard/">Write-up</a>
+    <a class="iconbtn k-hide-sm" href="/projects/">All projects</a>
+    <button class="iconbtn" id="themeBtn" aria-label="Toggle light or dark theme"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span id="themeLbl">Theme</span></button>
+    <div class="user" id="userBox" hidden><span class="avatar" id="avatar"></span><span class="nm" id="userName"></span><button class="iconbtn" id="signOut">Sign out</button></div>
+  </div>
+</header>
+
+<style>
+main{max-width:1440px;margin:0 auto;padding:20px 24px 40px;display:grid;gap:16px}
+.row1{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.9fr) minmax(0,1.1fr);gap:16px}
+.row3{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px}
+@media(max-width:1080px){.row1{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.row1 .steps{grid-column:1/-1}.row3{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){main{padding:14px}.row1{grid-template-columns:minmax(0,1fr)}}
+label{display:block;font-size:13px;color:var(--mute);margin:0 0 5px}
+.field{margin-bottom:12px}
+input[type=text],select{width:100%;height:42px;border:1px solid var(--line);border-radius:10px;background:var(--soft);padding:0 12px;font-size:15px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.toggle{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mute);margin:4px 0 14px;cursor:pointer}
+.toggle input{appearance:none;width:38px;height:22px;border-radius:999px;background:var(--line);position:relative;cursor:pointer;flex:none;transition:.2s}
+.toggle input::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.2s}
+.toggle input:checked{background:var(--red)}.toggle input:checked::after{left:19px}
+.btns{display:flex;gap:10px;margin-top:auto}
+</style>
+<main>
+  <div class="row1">
+    <section class="card" aria-labelledby="h-launch">
+      <h2 id="h-launch">Launch automation</h2>
+      <form id="form" autocomplete="off">
+        <div class="field"><label for="type">Automation</label>
+          <select id="type">
+            <option value="wrx">Config gen · WAN router (WRX)</option>
+            <option value="wlc">Config gen · Wireless controller (WLC)</option>
+            <option value="c9k">Config gen · Catalyst 9K access switch</option>
+          </select></div>
+        <div class="two">
+          <div class="field"><label for="site">Site</label>
+            <select id="site"><option>BRANCH-NYC</option><option>BRANCH-DAL</option><option>BRANCH-SEA</option></select></div>
+          <div class="field"><label for="model">Model</label><input type="text" id="model"></div>
+        </div>
+        <div class="two">
+          <div class="field"><label for="host">Hostname</label><input type="text" id="host"></div>
+          <div class="field"><label for="ip">Management IP</label><input type="text" id="ip"></div>
+        </div>
+        <label class="toggle"><input type="checkbox" id="fail"> Demo: simulate a failure</label>
+        <div class="btns">
+          <button class="launch" id="launchBtn" type="submit"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>Launch</button>
+          <button class="ghost" id="resetBtn" type="button">Reset</button>
+        </div>
+      </form>
+    </section>
+
+<style>
+.prog{align-items:center;text-align:center}
+.ring{position:relative;width:190px;height:190px;margin:4px 0 10px}
+.ring svg{transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:12}
+.ring .track{stroke:var(--line)}
+.ring .bar{stroke:var(--blue);stroke-linecap:round;transition:stroke-dashoffset .6s ease,stroke .3s}
+.ring .mid{position:absolute;inset:0;display:grid;place-content:center}
+.pct{font-size:42px;font-weight:700;letter-spacing:-.02em;line-height:1}
+.state{font-size:13px;font-weight:600;margin-top:6px;color:var(--mute)}
+.ring.run .bar{stroke:var(--blue)}.ring.ok .bar{stroke:var(--green)}.ring.err .bar{stroke:var(--red)}
+.ring.run .state{color:var(--blue)}.ring.ok .state{color:var(--green)}.ring.err .state{color:var(--red)}
+.ring.run::after{content:'';position:absolute;inset:-6px;border-radius:50%;box-shadow:0 0 0 0 color-mix(in srgb,var(--blue) 40%,transparent);animation:pulse 2s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 14px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%}
+.stat{background:var(--soft);border-radius:10px;padding:8px 6px}
+.stat b{display:block;font-size:18px;font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--mute)}
+.meta{font-size:13px;color:var(--mute);margin-top:10px}
+</style>
+    <section class="card prog" aria-labelledby="h-prog">
+      <h2 id="h-prog" style="align-self:stretch">Progress</h2>
+      <div class="ring" id="ring">
+        <svg width="190" height="190" viewBox="0 0 190 190"><circle class="track" cx="95" cy="95" r="80"/><circle class="bar" id="bar" cx="95" cy="95" r="80" stroke-dasharray="502.65" stroke-dashoffset="502.65"/></svg>
+        <div class="mid"><div class="pct" id="pct">0%</div><div class="state" id="stateTxt">Ready</div></div>
+      </div>
+      <div class="stats">
+        <div class="stat"><b id="sStep">0/7</b><span>Steps</span></div>
+        <div class="stat"><b id="sTime">00:00</b><span>Elapsed</span></div>
+        <div class="stat"><b id="sDev">0</b><span>Devices</span></div>
+      </div>
+      <div class="meta" id="runMeta">No run yet. Pick an automation and press Launch.</div>
+    </section>
+
+<style>
+.steplist{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.steplist li{display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:10px;font-size:14px;color:var(--mute);transition:background .2s}
+.dot{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;flex:none;font-size:12px;font-weight:700;color:#fff}
+.steplist li.act{background:var(--soft);color:var(--ink);font-weight:600}
+.steplist li.act .dot{border-color:var(--blue);background:color-mix(in srgb,var(--blue) 18%,transparent);animation:beat 1.2s infinite}
+@keyframes beat{50%{box-shadow:0 0 0 5px color-mix(in srgb,var(--blue) 18%,transparent)}}
+.steplist li.ok{color:var(--ink)}.steplist li.ok .dot{background:var(--green);border-color:var(--green)}
+.steplist li.err{color:var(--ink)}.steplist li.err .dot{background:var(--red);border-color:var(--red)}
+.steplist li.warn .dot{background:var(--amber);border-color:var(--amber)}
+.steplist .note{margin-left:auto;font-size:12px;font-weight:500;color:var(--mute)}
+.steplist li.err .note{color:var(--red)}.steplist li.warn .note{color:var(--amber)}
+</style>
+    <section class="card steps" aria-labelledby="h-steps">
+      <h2 id="h-steps">What it's doing</h2>
+      <ol class="steplist" id="steps" aria-live="polite"></ol>
+    </section>
+  </div>
+
+<style>
+.path{display:flex;align-items:stretch;gap:0;min-width:760px;padding:4px 2px}
+.pnode{flex:1;display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;position:relative}
+.pnode .ic{width:46px;height:46px;border-radius:13px;border:2px solid var(--line);background:var(--soft);display:grid;place-items:center;color:var(--mute);transition:.3s;z-index:1}
+.pnode b{font-size:13px;font-weight:600}
+.pnode small{font-size:12px;color:var(--mute)}
+.pnode:not(:last-child)::after{content:'';position:absolute;top:23px;left:calc(50% + 28px);right:calc(-50% + 28px);height:2px;background:var(--line);transition:background .4s}
+.pnode.act .ic{border-color:var(--blue);color:var(--blue);box-shadow:0 0 0 6px color-mix(in srgb,var(--blue) 14%,transparent)}
+.pnode.ok .ic{border-color:var(--green);color:#fff;background:var(--green)}
+.pnode.ok::after{background:var(--green)!important}
+.pnode.err .ic{border-color:var(--red);color:#fff;background:var(--red)}
+.pnode.warn .ic{border-color:var(--amber);color:#fff;background:var(--amber)}
+</style>
+  <section class="card" aria-labelledby="h-path">
+    <h2 id="h-path">Automation path<span class="right" id="pathNote">Where your request goes</span></h2>
+    <div class="scroll"><div class="path" id="path"></div></div>
+  </section>
+
+  <div class="row3">
+<style>
+.term{background:var(--term);color:var(--termink);border-radius:11px;font:13px/1.6 var(--mono);height:440px;flex:1 1 440px;overflow-y:auto;padding:12px 4px 12px 14px;border:1px solid #1d2733}
+.ln{display:grid;grid-template-columns:68px minmax(0,1fr);gap:10px;padding:1px 6px 1px 0}
+.ln .ts{color:#5f6e7f}
+.ln .tx{overflow-wrap:anywhere}
+.ln.cmd .tx{color:#7fb4ff}.ln.cmd .tx::before{content:'$ ';color:#5f6e7f}
+.ln.api .tx{color:#c9a8ff}
+.ln.ok .tx{color:#56d68a}.ln.err .tx{color:#ff7a7a}.ln.warn .tx{color:#f5b84a}.ln.info .tx{color:#d6dee8}
+.dev{color:#8796a8}
+.term details{grid-column:2}
+.term summary{cursor:pointer;color:#5f6e7f;font-size:12px;list-style:none}
+.term summary::before{content:'▸ ';}.term details[open] summary::before{content:'▾ '}
+.term pre{margin:4px 0 6px;padding:8px 10px;background:#060a0e;border-radius:7px;color:#aab6c4;font:12px/1.5 var(--mono);white-space:pre;overflow-x:auto}
+.term .empty{color:#5f6e7f;padding:8px 0}
+</style>
+    <section class="card" aria-labelledby="h-act">
+      <h2 id="h-act">Live activity<span class="right"><button class="tbtn" id="pauseBtn" type="button">Pause scroll</button></span></h2>
+      <div class="term" id="term" role="log" aria-live="off"><div class="empty">Commands and output will stream here when the automation runs. Secrets are masked.</div></div>
+    </section>
+
+<style>
+.res{gap:12px}
+.idle{flex:1;display:grid;place-content:center;text-align:center;color:var(--mute);font-size:14px;padding:30px 10px;border:1px dashed var(--line);border-radius:12px}
+.banner{display:flex;gap:14px;align-items:center;padding:14px 16px;border-radius:12px}
+.banner.ok{background:color-mix(in srgb,var(--green) 13%,transparent)}
+.banner.err{background:color-mix(in srgb,var(--red) 12%,transparent)}
+.banner.run{background:color-mix(in srgb,var(--blue) 10%,transparent)}
+.banner .big{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;flex:none}
+.banner.ok .big{background:var(--green)}.banner.err .big{background:var(--red)}.banner.run .big{background:var(--blue)}
+.banner h3{margin:0;font-size:16px}.banner p{margin:2px 0 0;font-size:13px;color:var(--mute)}
+.counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.counts div{background:var(--soft);border-radius:10px;padding:8px 10px}
+.counts b{display:block;font-size:18px;font-variant-numeric:tabular-nums}
+.counts span{font-size:12px;color:var(--mute)}
+.ecard{border:1px solid var(--line);border-left:4px solid var(--red);border-radius:10px;padding:12px 14px;background:var(--soft)}
+.ecard.warn{border-left-color:var(--amber)}
+.ecard h4{margin:0 0 2px;font-size:15px}
+.ecard .where{font-size:12px;color:var(--mute);font-family:var(--mono)}
+.ecard dl{margin:8px 0 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:14px}
+.ecard dt{color:var(--mute);font-size:13px}.ecard dd{margin:0}
+.ecard details{margin-top:8px;font-size:13px}
+.ecard summary{cursor:pointer;color:var(--mute)}
+.ecard pre{margin:6px 0 0;padding:8px 10px;background:var(--term);color:#ff9b9b;border-radius:7px;font:12px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.cfg{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.cfghd{display:flex;align-items:center;gap:8px;padding:8px 10px 8px 14px;background:var(--soft);font-size:13px;flex-wrap:wrap}
+.cfghd b{font-weight:600}.cfghd span{color:var(--mute)}
+.cfghd button{margin-left:auto}
+.cfg pre{margin:0;max-height:220px;overflow:auto;padding:10px 14px;background:var(--term);color:var(--termink);font:12px/1.55 var(--mono)}
+.cfg .msk{color:#f5b84a}
+</style>
+    <section class="card res" aria-labelledby="h-res">
+      <h2 id="h-res" style="margin-bottom:4px">Results</h2>
+      <div id="results" style="display:grid;gap:12px;flex:1"><div class="idle">Results appear here when the run finishes.<br>Errors are explained in plain language, with what to do next.</div></div>
+    </section>
+  </div>
+
+<style>
+.topo{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:18px}
+@media(max-width:1100px){.topo{grid-template-columns:minmax(0,1fr)}}
+.map svg{display:block;width:100%;min-width:760px;height:auto}
+.mapwrap{position:relative;border:1px solid var(--line);border-radius:12px;background:var(--soft);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:22px 22px;padding:6px}
+.mapwrap.wait svg{opacity:.22;filter:grayscale(1)}
+.mapwrap .ov{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:var(--mute);font-size:14px}
+.mapwrap:not(.wait) .ov{display:none}
+.reveal{animation:rv .8s ease}@keyframes rv{from{opacity:0;transform:scale(.985)}}
+.map .z1{fill:light-dark(#fbf6d6,#26240f);stroke:#c4b23c}.map .z2{fill:light-dark(#e2eefa,#122131);stroke:#5b8fc7}.map .z3{fill:light-dark(#f9e3ef,#2a1523);stroke:#c66f9a}
+.map .zone{stroke-width:1.5;stroke-dasharray:6 5}
+.map .zl{font:600 13px Inter,sans-serif}
+.map .phys{stroke:var(--mute);stroke-width:2;opacity:.7}.map .capw{stroke:var(--mute);stroke-width:1.6;stroke-dasharray:2 5;opacity:.8}
+.map .sess{stroke:var(--brand);stroke-width:2.4;stroke-dasharray:7 5;animation:flow 1.2s linear infinite}
+.map .sess.bad{stroke:var(--red);animation:none}
+@keyframes flow{to{stroke-dashoffset:-24}}
+.map .pl rect{fill:var(--panel);stroke-width:1.5}.map .pl text{font:600 11px var(--mono)}
+.map .hn{fill:var(--ink);font:600 12.5px Inter,sans-serif}.map .hs{fill:var(--mute);font:11px Inter,sans-serif}
+.map .tg{fill:var(--brand);font:700 11px Inter,sans-serif}
+.map .dim{opacity:.55}
+.mapbtn{width:30px;height:30px;border-radius:7px;border:1px solid var(--line);background:var(--panel);display:inline-grid;place-items:center;color:var(--mute)}
+.dtab{width:100%;border-collapse:collapse;font-size:13px}
+.dtab th{text-align:left;font-weight:600;color:var(--mute);font-size:12px;padding:8px 8px;border-bottom:1px solid var(--line);background:var(--bar)}
+.dtab td{padding:9px 8px;border-bottom:1px solid var(--line)}
+.dtab td:first-child{font-weight:600}
+.dtab .ip{font-family:var(--mono);font-size:12px;color:var(--mute)}
+.badge{display:inline-block;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.badge.ok{color:var(--green);background:color-mix(in srgb,var(--green) 14%,transparent)}
+.badge.bad{color:var(--red);background:color-mix(in srgb,var(--red) 14%,transparent)}
+.badge.nd{color:var(--mute);background:var(--soft)}
+.side h3{margin:0 0 8px;font-size:14px}
+.side p{margin:10px 0 0;font-size:12.5px;color:var(--mute)}
+.key{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--mute);margin-top:12px}
+.key i{display:inline-block;width:22px;height:0;border-top:2.5px dashed;margin-right:6px;vertical-align:3px}
+</style>
+  <section class="card map" id="mapCard" aria-labelledby="h-map">
+    <h2 id="h-map">Network topology<span class="right" id="mapNote">What the automation connected to</span><button class="mapbtn" id="fsBtn" type="button" aria-label="Full screen"><svg style="width:14px;height:14px;flex:none" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></h2>
+    <div class="topo">
+      <div>
+        <div class="scroll"><div class="mapwrap wait" id="mapWrap"><svg id="map" viewBox="0 0 1100 560" role="img" aria-label="Network topology of the site"></svg><div class="ov">The topology is drawn when the run finishes.</div></div></div>
+        <div class="key"><span><i style="color:var(--brand)"></i>Automation session (SSH)</span><span><i style="color:var(--red)"></i>Login failed</span><span><i style="color:var(--mute);border-top-style:solid"></i>Physical link</span><span><i style="color:var(--mute);border-top-style:dotted"></i>AP tunnel (CAPWAP)</span></div>
+      </div>
+      <div class="side">
+        <h3>Device logins</h3>
+        <table class="dtab stack"><thead><tr><th>Device</th><th>Mgmt IP</th><th>Session</th><th>Cmds</th></tr></thead><tbody id="dtab"><tr><td colspan="4" style="color:var(--mute);font-weight:400">Filled in when the run finishes.</td></tr></tbody></table>
+        <p id="topoSrc">Topology comes from the run: devices from Nautobot, links from CDP on the devices the automation logged in to.</p>
+      </div>
+    </div>
+  </section>
+</main>
+<footer class="k-footer"><span>Built by</span><a href="/">devnetauto.com</a><span>· Demo with sample data. No real devices were touched.</span></footer>
+
+<style>
+.gate{position:fixed;inset:0;z-index:20;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(8px);display:grid;place-items:center;padding:16px}
+.gate[hidden]{display:none}
+.gcard{width:min(400px,100%);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:28px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.gcard h2{margin:14px 0 4px;font-size:22px;letter-spacing:-.01em}
+.gcard p{margin:0 0 18px;color:var(--mute);font-size:14px}
+.gcard .launch{width:100%;margin-top:6px}
+</style>
+<div class="gate" id="gate">
+  <form class="gcard" id="signin">
+    <div class="brand" style="font-size:22px"><img src="/logo-icon.svg" alt="" style="width:42px;height:42px"><span>dev<span class="net">net</span>auto</span></div>
+    <h2>Sign in to Automation Dashboard</h2>
+    <p>Demo mode: any name works. Every run records who launched it.</p>
+    <div class="field"><label for="nameIn">Your name</label><input type="text" id="nameIn" required maxlength="40" placeholder="Jordan Lee"></div>
+    <button class="launch" type="submit">Continue</button>
+  </form>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+
+
+/* ---------- sign in ---------- */
+let user='';
+const setUser=n=>{user=n;$('gate').hidden=!!n;$('userBox').hidden=!n;$('userName').textContent=n;$('avatar').textContent=n.split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase()};
+$('signin').onsubmit=e=>{e.preventDefault();const n=$('nameIn').value.trim();if(!n)return;store.set('ad-user',n);setUser(n)};
+$('signOut').onclick=()=>{store.del('ad-user');setUser('');$('nameIn').value='';$('nameIn').focus()};
+setUser(store.get('ad-user')||'');
+
+/* ---------- automation catalog ---------- */
+const TYPES={
+  wrx:{role:'rtr',model:'ISR4331',suffix:'RTR01',last:'1',tpl:'ios-xe/branch-router.j2',label:'WAN router config'},
+  wlc:{role:'wlc',model:'C9800-L-C',suffix:'WLC01',last:'10',tpl:'c9800/branch-wlc.j2',label:'Wireless controller config'},
+  c9k:{role:'as1',model:'C9300-48P',suffix:'AS01',last:'21',tpl:'cat9k/access-switch.j2',label:'Access switch config'}
+};
+const NET={'BRANCH-NYC':'10.20.0','BRANCH-DAL':'10.30.0','BRANCH-SEA':'10.40.0'};
+const fillForm=()=>{const t=TYPES[$('type').value],s=$('site').value;$('model').value=t.model;$('host').value=s+'-'+t.suffix;$('ip').value=NET[s]+'.'+t.last};
+$('type').onchange=fillForm;$('site').onchange=fillForm;fillForm();
+
+const STEPS=['Validate request','Look up site in Nautobot','Connect to devices','Collect device facts','Build configuration','Verify against the network','Deliver config'];
+const PATH=[
+  {id:'portal',name:'Dashboard',sub:'Your request',ic:'<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>'},
+  {id:'exec',name:'GitHub Actions',sub:'Executor',ic:'<circle cx="12" cy="12" r="9"/><path d="M10 8l6 4-6 4z"/>'},
+  {id:'nb',name:'Nautobot',sub:'Source of truth',ic:'<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>'},
+  {id:'worker',name:'Site worker',sub:'Queue: east',ic:'<rect x="4" y="4" width="16" height="7" rx="1.5"/><rect x="4" y="13" width="16" height="7" rx="1.5"/><path d="M8 7.5h.01M8 16.5h.01"/>'},
+  {id:'dev',name:'Target device',sub:'SSH',ic:'<rect x="2" y="8" width="20" height="8" rx="2"/><path d="M6 12h.01M10 12h.01M14 12h4"/>'},
+  {id:'vault',name:'Config vault',sub:'Delivery',ic:'<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>'}
+];
+
+/* ---------- sample device output ---------- */
+const OUT={
+  ver:(h,m)=>`Cisco IOS XE Software, Version 17.09.04a\n${h} uptime is 41 weeks, 2 days, 3 hours\ncisco ${m} (1RU) processor with 1594118K bytes of memory.\nConfiguration register is 0x2102`,
+  inv:m=>`NAME: "Chassis", DESCR: "Cisco ${m} Chassis"\nPID: ${m}        , VID: V02  , SN: FDO2412X0AB`,
+  cdp:(s,r)=>{const rows={rtr:[['DS01','Gi 0/0/1','C9300-24T','Gi 1/0/48']],wlc:[['DS01','Te 0/0/1','C9300-24T','Gi 1/0/10']],as1:[['DS01','Te 1/1/1','C9300-24T','Gi 1/0/1'],['AP01','Gi 1/0/5','C9130AXI','Gi 0'],['AP02','Gi 1/0/6','C9130AXI','Gi 0']]}[r];
+    return 'Device ID          Local Intrfce   Platform     Port ID\n'+rows.map(x=>(s+'-'+x[0]).padEnd(19)+x[1].padEnd(16)+x[2].padEnd(13)+x[3]).join('\n')}
+};
+const EXTRA={
+  rtr:h=>[['show ip interface brief','Interface              IP-Address      OK? Status  Protocol\nGigabitEthernet0/0/0   203.0.113.18    YES up      up\nGigabitEthernet0/0/1   '+'10.x.0.1'.padEnd(16)+'YES up      up\nLoopback0              10.255.1.4      YES up      up'],['show ip route summary','IP routing table name is default (0x0)\nRoute Source    Networks    Subnets\nconnected       0           4\nstatic          1           0\nbgp 65010       2           38\nTotal           3           42']],
+  wlc:h=>[['show wlan summary','Number of WLANs: 3\nID  Profile Name      SSID            Status\n1   corp-wifi         CORP            UP\n2   guest-wifi        GUEST           UP\n3   iot-wifi          IOT             UP'],['show ap summary','Number of APs: 6\nAP Name           Model       Ethernet MAC     State\nAP-FL1-01         C9130AXI    a4b2.3c1d.0e01   Registered\nAP-FL1-02         C9130AXI    a4b2.3c1d.0e02   Registered\n... 4 more registered']],
+  as1:h=>[['show interfaces status','Port      Name          Status       Vlan  Duplex Speed Type\nGi1/0/1   user-desk     connected    20    a-full a-1000 10/100/1000BaseTX\nGi1/0/5   AP01          connected    trunk a-full a-1000 10/100/1000BaseTX\nTe1/1/1   uplink-DS01   connected    trunk full   10G   SFP-10GBase-SR\n... 45 more'],['show vlan brief','VLAN Name        Status    Ports\n10   mgmt        active\n20   users       active    Gi1/0/1-4, Gi1/0/7-48\n30   voice       active\n40   wireless    active']]
+};
+const CONFIG=(t,h,ip,s)=>{const net=NET[s];const c=[`! ${t.label} generated for ${h}`,`! Template: ${t.tpl}`,'!',`hostname ${h}`,`ip domain name corp.example`,'!',`username svc-automation privilege 15 secret 9 [masked]`,`enable secret 9 [masked]`,'!','aaa new-model','aaa authentication login default group tacacs+ local','aaa authorization exec default group tacacs+ local','tacacs server TACACS-1',` address ipv4 ${net}.250`,` key 7 [masked]`,'!','ntp server 10.255.0.10','ntp server 10.255.0.11','clock timezone EST -5 0','!','logging host 10.255.0.20','logging trap informational','!'];
+  if(t.role==='rtr')c.push('interface GigabitEthernet0/0/0',' description WAN-ISP',' ip address 203.0.113.18 255.255.255.252','!','interface GigabitEthernet0/0/1',` description uplink-${s}-DS01`,` ip address ${ip} 255.255.255.0`,'!','router bgp 65010',' neighbor 203.0.113.17 remote-as 64500',` network ${net}.0 mask 255.255.255.0`,'!');
+  if(t.role==='wlc')c.push('wireless management interface Vlan10','!','wlan corp-wifi 1 CORP',' security wpa akm dot1x',' no shutdown','wlan guest-wifi 2 GUEST',' no shutdown','!','wireless tag policy default-policy-tag',' wlan corp-wifi policy corp-policy','!',`interface Vlan10`,` ip address ${ip} 255.255.255.0`,'!');
+  if(t.role==='as1')c.push('vlan 10','  name mgmt','vlan 20','  name users','vlan 30','  name voice','vlan 40','  name wireless','!','interface range GigabitEthernet1/0/1-48',' switchport mode access',' switchport access vlan 20',' switchport voice vlan 30',' spanning-tree portfast','!','interface TenGigabitEthernet1/1/1',` description uplink-${s}-DS01`,' switchport mode trunk','!','interface Vlan10',` ip address ${ip} 255.255.255.0`,'!');
+  c.push('snmp-server group NMS v3 priv','snmp-server user nms-poller NMS v3 auth sha [masked] priv aes 256 [masked]','!','line vty 0 15',' transport input ssh','!','end');return c.join('\n')};
+
+/* ---------- build the scripted run ---------- */
+function build(f){
+  const t=TYPES[f.type],h=f.host,ip=f.ip,s=f.site,ds=s+'-DS01',dsip=NET[s]+'.2';
+  const L=[],add=(st,k,tx,o={})=>L.push({st,k,tx,d:o.d||520,...o});
+  add(0,'info',`Request received from ${f.user}: ${t.label} for ${h}`,{n:'portal',d:300});
+  add(0,'ok','Hostname, management IP and site passed validation',{nd:'portal'});
+  add(0,'info',`Dispatching job to GitHub Actions (run #${f.run})`,{n:'exec',d:700});
+  add(0,'ok','Executor started and loaded the job variables',{nd:'exec'});
+  add(1,'api',`GET /api/dcim/devices/?location=${s.toLowerCase()}`,{dev:'nautobot',n:'nb',out:`{\n  "count": 7,\n  "results": [ "${s}-RTR01", "${s}-DS01", "${s}-AS01", "${s}-AS02", "${s}-WLC01", ... ]\n}`});
+  add(1,'api',`GET /api/ipam/vlans/?location=${s.toLowerCase()}`,{dev:'nautobot',out:'{\n  "count": 4,\n  "results": [ 10 mgmt, 20 users, 30 voice, 40 wireless ]\n}'});
+  add(1,'ok',`Site ${s}: 7 devices, 4 VLANs, 1 WAN circuit`,{nd:'nb'});
+  add(2,'info','Job handed to the site worker on queue "east"',{n:'worker'});
+  add(2,'ok','Site worker online',{nd:'worker'});
+  add(2,'info',`Opening SSH to ${h} (${ip})`,{n:'dev',d:850});
+  add(2,'ok',`Logged in to ${h} as svc-automation`,{reach:h});
+  add(2,'info',`Opening SSH to upstream switch ${ds} (${dsip})`,{d:950});
+  if(f.fail)add(2,'err',`Login rejected by ${ds}: authentication failed`,{bad:ds});
+  else add(2,'ok',`Logged in to ${ds} as svc-automation`,{reach:ds});
+  add(3,'cmd','show version',{dev:h,out:OUT.ver(h,t.model)});
+  add(3,'cmd','show inventory',{dev:h,out:OUT.inv(t.model)});
+  EXTRA[t.role](h).forEach(([c,o])=>add(3,'cmd',c,{dev:h,out:o.replace('10.x.0.1',ip)}));
+  add(3,'cmd','show cdp neighbors',{dev:h,out:OUT.cdp(s,t.role)});
+  add(3,'ok',`Collected facts from ${h}: ${t.model}, IOS XE 17.09.04a`);
+  const cfg=CONFIG(t,h,ip,s),lines=cfg.split('\n').length,masked=(cfg.match(/\[masked\]/g)||[]).length;
+  add(4,'info',`Rendering template ${t.tpl} with site data`,{d:800});
+  add(4,'ok',`Generated ${lines} lines of configuration`);
+  add(4,'info',`Masked ${masked} secrets in the display copy`);
+  if(f.fail){
+    add(5,'err',`Uplink check skipped: not logged in to ${ds}`,{ne:'dev',d:700});
+    add(6,'warn','Delivery held: verification did not pass',{nw:'vault',d:600});
+  }else{
+    const port=t.role==='rtr'?'Gi1/0/48':t.role==='wlc'?'Gi1/0/10':'Gi1/0/1';
+    add(5,'cmd',`show interfaces ${port} status`,{dev:ds,out:`Port      Name             Status       Vlan  Duplex Speed\n${port.padEnd(10)}to-${h.padEnd(14)}connected    trunk full   1000`});
+    add(5,'ok',`Uplink ${port} on ${ds} is up and trunking the expected VLANs`);
+    add(5,'ok','Required sections match the site standard (0 differences)',{nd:'dev'});
+    add(6,'info','Saving configuration to the config vault',{n:'vault',d:700});
+    add(6,'ok',`Saved ${s}/${h}.cfg`,{nd:'vault'});
+  }
+  return {L,cfg,lines,masked,ds,dsip};
+}
+
+/* ---------- rendering helpers ---------- */
+const C=502.65;
+const ring=(p,state,label)=>{$('bar').style.strokeDashoffset=C*(1-p/100);$('ring').className='ring '+state;$('pct').textContent=label??Math.round(p)+'%'};
+const drawSteps=st=>$('steps').innerHTML=STEPS.map((n,i)=>{const s=st[i]||{};const mark=s.c==='ok'?'✓':s.c==='err'?'!':s.c==='warn'?'!':'';return `<li class="${s.c||''}"><span class="dot">${mark}</span>${esc(n)}<span class="note">${esc(s.note||'')}</span></li>`}).join('');
+const drawPath=(ps,host)=>$('path').innerHTML=PATH.map(p=>`<div class="pnode ${ps[p.id]||''}"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${p.ic}</svg></span><b>${esc(p.id==='dev'&&host?host:p.name)}</b><small>${esc(p.sub)}</small></div>`).join('');
+const clock=()=>new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+const mmss=ms=>{const s=Math.floor(ms/1000);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+
+let paused=false;
+$('pauseBtn').onclick=()=>{paused=!paused;$('pauseBtn').textContent=paused?'Resume scroll':'Pause scroll';if(!paused)$('term').scrollTop=$('term').scrollHeight};
+const log=e=>{const term=$('term');const d=document.createElement('div');d.className='ln '+e.k;
+  const dev=e.dev?`<span class="dev">${esc(e.dev)} </span>`:'';
+  d.innerHTML=`<span class="ts">${clock()}</span><span class="tx">${e.k==='cmd'||e.k==='api'?dev+esc(e.tx):esc(e.tx)}</span>`+(e.out?`<details><summary>output</summary><pre>${esc(e.out)}</pre></details>`:'');
+  term.appendChild(d);if(!paused)term.scrollTop=term.scrollHeight};
+
+/* ---------- network topology ----------
+   simulateBackendTopology() stands in for the backend. In live mode the run
+   returns this same JSON: devices from Nautobot, links from CDP, and the
+   session result for every device the automation logged in to. */
+function simulateBackendTopology(f,sessions,cmdsBy){
+  const s=f.site,n=NET[s],role=TYPES[f.type].role;
+  const dev=(id,sfx,kind,zone,x,y,last,label)=>{const host=s+'-'+sfx,ip=id===role?f.ip:n+'.'+last;
+    return {id,host:label||host,kind,zone,x,y,ip,role:{rtr:'WAN router',ds:'Distribution switch',as1:'Access switch',as2:'Access switch',wlc:'Wireless controller',ap1:'Access point',ap2:'Access point',wan:'Provider edge'}[id],
+      target:id===role,session:sessions[id===role?f.host:host]||null,cmds:cmdsBy[id===role?f.host:host]||0}};
+  return {
+    site:s,generated:new Date().toISOString(),
+    hub:{name:'Automation',sub:'site worker · east',x:535,y:70},
+    zones:[{id:'z1',name:'WAN edge',x:20,y:150,w:240,h:395},{id:'z2',name:'Switching',x:285,y:150,w:500,h:395},{id:'z3',name:'Wireless',x:805,y:150,w:275,h:395}],
+    devices:[
+      dev('wan','','cloud','z1',140,450,'','WAN / Internet'),
+      dev('rtr','RTR01','router','z1',140,262,'1'),
+      dev('ds','DS01','switch','z2',535,262,'2'),
+      dev('as1','AS01','switch','z2',415,452,'21'),
+      dev('as2','AS02','switch','z2',655,452,'22'),
+      dev('wlc','WLC01','wlc','z3',942,262,'10'),
+      dev('ap1','AP01','ap','z3',872,452,'51'),
+      dev('ap2','AP02','ap','z3',1012,452,'52')
+    ],
+    links:[
+      {a:'rtr',b:'wan',ai:'Gi0/0/0',bi:'',kind:'phys'},
+      {a:'rtr',b:'ds',ai:'Gi0/0/1',bi:'Gi1/0/48',kind:'phys'},
+      {a:'ds',b:'as1',ai:'Gi1/0/1',bi:'Te1/1/1',kind:'phys'},
+      {a:'ds',b:'as2',ai:'Gi1/0/2',bi:'Te1/1/1',kind:'phys'},
+      {a:'ds',b:'wlc',ai:'Gi1/0/10',bi:'Te0/0/1',kind:'phys'},
+      {a:'wlc',b:'ap1',ai:'CAPWAP',bi:'',kind:'capw'},
+      {a:'wlc',b:'ap2',ai:'CAPWAP',bi:'',kind:'capw'}
+    ]
+  };
+}
+const ZC={z1:'#a3307f',z2:'#d9480f',z3:'#c2185b'};
+ZC.z1='#8a3fc4';
+const ICON={
+  router:(x,y)=>`<ellipse cx="${x}" cy="${y+6}" rx="27" ry="12" fill="#2b5f80"/><rect x="${x-27}" y="${y-6}" width="54" height="12" fill="#2b5f80"/><ellipse cx="${x}" cy="${y-6}" rx="27" ry="12" fill="#4a90b8"/><path d="M${x-15} ${y-6}h8m-3-3 3 3-3 3M${x+15} ${y-6}h-8m3-3-3 3 3 3M${x} ${y-15}v5m-3-2 3-3 3 3M${x} ${y+3}v-5m-3 2 3 3 3-3" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round"/>`,
+  switch:(x,y)=>`<path d="M${x-26} ${y-14}l8-8h44l-8 8z" fill="#6fb0d6"/><path d="M${x+18} ${y-14}l8-8v28l-8 8z" fill="#2b5f80"/><rect x="${x-26}" y="${y-14}" width="44" height="28" fill="#4a90b8"/><path d="M${x-18} ${y-5}h22m-4-3 4 3-4 3M${x+10} ${y+5}h-22m4-3-4 3 4 3" stroke="#fff" stroke-width="1.7" fill="none" stroke-linecap="round"/>`,
+  wlc:(x,y)=>`<rect x="${x-26}" y="${y-18}" width="52" height="36" rx="5" fill="#4a90b8"/><rect x="${x-26}" y="${y+10}" width="52" height="8" rx="3" fill="#2b5f80"/><path d="M${x-11} ${y-2}a16 16 0 0 1 22 0M${x-6} ${y+3}a9 9 0 0 1 12 0" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round"/><circle cx="${x}" cy="${y+7}" r="1.8" fill="#fff"/>`,
+  ap:(x,y)=>`<ellipse cx="${x}" cy="${y+4}" rx="22" ry="9" fill="#2b5f80"/><ellipse cx="${x}" cy="${y}" rx="22" ry="9" fill="#4a90b8"/><path d="M${x-9} ${y-12}a13 13 0 0 1 18 0M${x-5} ${y-7}a7 7 0 0 1 10 0" stroke="#4a90b8" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="${x}" cy="${y}" r="2" fill="#fff"/>`,
+  cloud:(x,y)=>`<path d="M${x-34} ${y+12}a14 14 0 0 1 2-27a19 19 0 0 1 34-8a16 16 0 0 1 30 10a12 12 0 0 1 2 25z" fill="#8aa4b8"/>`
+};
+const pill=(x,y,t,c)=>{const w=t.length*6.9+14;return `<g class="pl"><rect x="${x-w/2}" y="${y-9}" width="${w}" height="18" rx="9" style="stroke:${c}"/><text x="${x}" y="${y+4}" text-anchor="middle" style="fill:${c}">${esc(t)}</text></g>`};
+function drawTopo(T){
+  const D=Object.fromEntries(T.devices.map(d=>[d.id,d]));let s='';
+  T.zones.forEach(z=>{s+=`<rect class="zone ${z.id}" x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}" rx="22"/><text class="zl" x="${z.x+18}" y="${z.y+z.h-16}" style="fill:${ZC[z.id]}">${esc(z.name)}</text>`});
+  T.links.forEach(l=>{const A=D[l.a],B=D[l.b],c=ZC[A.zone];s+=`<line class="${l.kind}" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`;
+    const at=t=>[A.x+(B.x-A.x)*t,A.y+(B.y-A.y)*t];
+    if(l.kind==='capw'){const[m,n]=at(.5);s+=pill(m,n,l.ai,ZC.z3)}
+    else{const[x1,y1]=at(l.bi?(Math.abs(B.y-A.y)>20?.36:.27):.5);s+=pill(x1,y1,l.ai,c);if(l.bi){const[x2,y2]=at(.73);s+=pill(x2,y2,l.bi,ZC[B.zone])}}});
+  const H=T.hub;
+  T.devices.filter(d=>d.session).forEach(d=>{const bad=d.session==='fail';s+=`<line class="sess ${bad?'bad':''}" x1="${H.x}" y1="${H.y+26}" x2="${d.x}" y2="${d.y-24}"/>`;
+    const mx=(H.x+d.x)/2,my=(H.y+26+d.y-24)/2;s+=pill(mx,my,bad?'SSH · auth failed':'SSH · '+d.ip,bad?'var(--red)':'#1d9ea2')});
+  T.devices.forEach(d=>{const dim=!d.session&&d.kind!=='cloud';s+=`<g class="${dim?'dim':''}">${ICON[d.kind](d.x,d.y)}</g>`;
+    if(d.session){const ok=d.session==='ok';s+=`<circle cx="${d.x+25}" cy="${d.y-18}" r="10" fill="${ok?'var(--green)':'var(--red)'}" stroke="var(--panel)" stroke-width="2.5"/><path d="${ok?`M${d.x+20} ${d.y-18}l3.5 3.5 6-7`:`M${d.x+21} ${d.y-22}l8 8m0-8-8 8`}" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/>`}
+    if(d.target)s+=`<text class="tg" x="${d.x}" y="${d.y-36}" text-anchor="middle">TARGET</text>`.replace('TARGET','Target');
+    s+=`<text class="hn" x="${d.x}" y="${d.y+42}" text-anchor="middle">${esc(d.host)}</text><text class="hs" x="${d.x}" y="${d.y+57}" text-anchor="middle">${esc(d.kind==='cloud'?'Provider':d.ip)}</text>`});
+  s+=`<rect x="${H.x-34}" y="${H.y-26}" width="68" height="52" rx="12" fill="#0f1720" stroke="#34c5c9" stroke-width="2"/><text x="${H.x}" y="${H.y+8}" text-anchor="middle" style="font:700 22px var(--mono);fill:#34c5c9">&gt;_</text>`;
+  s+=`<text class="hn" x="${H.x+48}" y="${H.y-2}">${esc(H.name)}</text><text class="hs" x="${H.x+48}" y="${H.y+14}">${esc(H.sub)}</text>`;
+  $('map').innerHTML=s;
+}
+function drawTable(T){
+  $('dtab').innerHTML=T.devices.filter(d=>d.kind!=='cloud').map(d=>{const b=d.session==='ok'?'<span class="badge ok">Logged in</span>':d.session==='fail'?'<span class="badge bad">Auth failed</span>':'<span class="badge nd">Discovered</span>';
+    return `<tr><td>${esc(d.host)}${d.target?' <span class="badge nd" style="color:var(--brand)">Target</span>':''}</td><td class="ip">${esc(d.ip)}</td><td>${b}</td><td>${d.cmds||'–'}</td></tr>`}).join('');
+}
+$('fsBtn').onclick=()=>{const c=$('mapCard');try{document.fullscreenElement?document.exitFullscreen():c.requestFullscreen().catch(()=>{})}catch(e){}};
+
+/* ---------- run ---------- */
+let run=4181,timer=null,tick=null,busy=false;
+function reset(){
+  clearTimeout(timer);clearInterval(tick);busy=false;$('launchBtn').disabled=false;
+  ring(0,'','0%');$('stateTxt').textContent='Ready';$('sStep').textContent='0/'+STEPS.length;$('sTime').textContent='00:00';$('sDev').textContent='0';
+  $('runMeta').textContent='No run yet. Pick an automation and press Launch.';
+  drawSteps({});drawPath({},'');
+  $('term').innerHTML='<div class="empty">Commands and output will stream here when the automation runs. Secrets are masked.</div>';
+  $('results').innerHTML='<div class="idle">Results appear here when the run finishes.<br>Errors are explained in plain language, with what to do next.</div>';
+  $('mapWrap').classList.add('wait');drawTopo(simulateBackendTopology({site:$('site').value,type:$('type').value,ip:$('ip').value,host:$('host').value},{},{}));$('mapNote').textContent='What the automation connected to';$('dtab').innerHTML='<tr><td colspan="4" style="color:var(--mute);font-weight:400">Filled in when the run finishes.</td></tr>';
+}
+$('resetBtn').onclick=reset;
+
+$('form').onsubmit=e=>{
+  e.preventDefault();if(busy)return;if(!user){$('gate').hidden=false;return}
+  const f={type:$('type').value,site:$('site').value,host:$('host').value.trim()||'UNNAMED',ip:$('ip').value.trim()||'0.0.0.0',fail:$('fail').checked,user,run:++run};
+  reset();busy=true;$('launchBtn').disabled=true;
+  const R=build(f),t=TYPES[f.type],start=Date.now(),stepSt={},pathSt={},reached={},seen=new Set(),sessions={},cmdsBy={};
+  let cur=-1,cmds=0,errs=0,i=0;
+  $('term').innerHTML='';
+  $('runMeta').textContent=`Run #${f.run} · launched by ${user} at ${clock().slice(0,5)}`;
+  $('stateTxt').textContent='Running';ring(2,'run');
+  $('results').innerHTML=`<div class="banner run"><span class="big"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 6v6l4 2"/><circle cx="12" cy="12" r="9"/></svg></span><div><h3>Running ${esc(t.label.toLowerCase())}</h3><p id="liveCount">Starting…</p></div></div>`;
+  tick=setInterval(()=>$('sTime').textContent=mmss(Date.now()-start),250);
+  const total=R.L.length;
+  const step=()=>{
+    const ev=R.L[i++];
+    if(ev.st!==cur){if(cur>=0&&!stepSt[cur].c.match(/err|warn/))stepSt[cur]={c:'ok'};cur=ev.st;stepSt[cur]={c:'act',note:'In progress'}}
+    if(ev.n)pathSt[ev.n]='act';if(ev.nd)pathSt[ev.nd]='ok';if(ev.ne)pathSt[ev.ne]='err';if(ev.nw)pathSt[ev.nw]='warn';
+    if(ev.k==='cmd'||ev.k==='api'){cmds++;if(ev.dev&&ev.dev!=='nautobot')cmdsBy[ev.dev]=(cmdsBy[ev.dev]||0)+1}
+    if(ev.reach)sessions[ev.reach]='ok';if(ev.bad)sessions[ev.bad]='fail';
+    if(ev.reach){seen.add(ev.reach);reached[ev.reach===f.host?'t':'ds']=1}
+    if(ev.k==='err'){errs++;stepSt[cur]={c:'err',note:cur===2?'1 device failed':'Failed'}}
+    if(ev.k==='warn')stepSt[cur]={c:'warn',note:'Held'};
+    log(ev);drawSteps(stepSt);drawPath(pathSt,f.host);
+    $('sStep').textContent=Object.values(stepSt).filter(s=>s.c!=='act').length+'/'+STEPS.length;
+    $('sDev').textContent=seen.size;
+    const lc=$('liveCount');if(lc)lc.textContent=`${cmds} commands run · ${seen.size} devices reached · ${errs} ${errs===1?'issue':'issues'} so far`;
+    ring(Math.max(2,i/total*100),'run');
+    if(i<total)timer=setTimeout(step,ev.d);else finish();
+  };
+  const finish=()=>{
+    clearInterval(tick);busy=false;$('launchBtn').disabled=false;
+    if(stepSt[cur].c==='act')stepSt[cur]={c:'ok'};drawSteps(stepSt);
+    $('sStep').textContent=STEPS.length+'/'+STEPS.length;
+    const dur=mmss(Date.now()-start),ok=!f.fail;
+    ring(100,ok?'ok':'err',ok?'100%':'!');$('stateTxt').textContent=ok?'Completed':'Failed · config held';
+    const counts=`<div class="counts"><div><b>${seen.size}</b><span>Devices reached</span></div><div><b>${cmds}</b><span>Commands run</span></div><div><b>${R.lines}</b><span>Config lines</span></div><div><b>${dur}</b><span>Duration</span></div></div>`;
+    const cfgHtml=esc(R.cfg).replace(/\[masked\]/g,'<span class="msk">[masked]</span>');
+    let html;
+    if(ok){
+      html=`<div class="banner ok"><span class="big"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5 9-10"/></svg></span><div><h3>All done. Config delivered.</h3><p>${esc(f.host)} config was built, checked against the network and saved to the config vault.</p></div></div>${counts}
+      <div class="cfg"><div class="cfghd"><b>${esc(f.host)}.cfg</b><span>Delivered to config vault › ${esc(f.site)}/${esc(f.host)}.cfg</span><button class="tbtn" id="copyBtn" type="button">Copy config</button></div><pre>${cfgHtml}</pre></div>`;
+    }else{
+      const errsList=[
+        {c:'',t:"Couldn't log in to the upstream switch",w:`${R.ds} · ${R.dsip}`,m:'The switch rejected the automation account. This usually means it is not using the central login (TACACS) service, or the account is not allowed on it.',n:`Ask the network team to check the login settings (AAA) on ${R.ds}, then launch this again.`,raw:`netmiko.exceptions.NetmikoAuthenticationException:\nAuthentication to device failed.\nDevice: ${R.dsip}:22  user: svc-automation\nstep: connect_upstream  attempt: 3/3`},
+        {c:'warn',t:'Config held, not delivered',w:`${f.host} · ${f.ip}`,m:'The new configuration was built, but the uplink check could not run, so it was not released to the vault.',n:'Fix the login issue above and launch again. The draft config is below for review.',raw:`verify_uplink: SKIPPED (depends on connect:${R.ds}, which failed)\ndeliver: HELD (policy verify_required=true)`}
+      ];
+      html=`<div class="banner err"><span class="big" style="font-weight:800;font-size:22px">!</span><div><h3>Run failed at step 6: Verify</h3><p>2 issues need attention. Nothing was changed on any device.</p></div></div>${counts}`+
+      errsList.map(x=>`<div class="ecard ${x.c}"><h4>${esc(x.t)}</h4><div class="where">${esc(x.w)}</div><dl><dt>What it means</dt><dd>${esc(x.m)}</dd><dt>What to do</dt><dd>${esc(x.n)}</dd></dl><details><summary>Technical details</summary><pre>${esc(x.raw)}</pre></details></div>`).join('')+
+      `<div class="cfg"><div class="cfghd"><b>${esc(f.host)}.cfg</b><span>Draft · not delivered</span><button class="tbtn" id="copyBtn" type="button">Copy config</button></div><pre>${cfgHtml}</pre></div>`;
+    }
+    $('results').innerHTML=html;
+    const cb=$('copyBtn');cb.onclick=()=>{navigator.clipboard.writeText(R.cfg).then(()=>{cb.textContent='Copied'},()=>{cb.textContent='Copy blocked'});setTimeout(()=>cb.textContent='Copy config',1800)};
+    const T=simulateBackendTopology(f,sessions,cmdsBy);drawTopo(T);drawTable(T);$('mapWrap').classList.remove('wait');$('map').classList.remove('reveal');void $('map').getBBox;$('map').classList.add('reveal');
+    const disc=T.devices.filter(d=>!d.session&&d.kind!=='cloud').length;
+    $('mapNote').textContent=ok?`Logged in to ${seen.size} devices · ${disc} discovered as neighbors`:`Logged in to ${seen.size} device · 1 login failed · ${disc} discovered`;
+  };
+  timer=setTimeout(step,250);
+};
+
+reset();
+}
+</script>
+</body>
+</html>
