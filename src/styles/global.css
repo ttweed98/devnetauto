@@ -6,48 +6,35 @@
    post cards carry a thin diff gutter.
    ============================================================ */
 
-@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
 
 :root {
-  /* color — cool neutral paper, deep ink, one teal accent, diff green/red used sparingly */
-  --paper: #f8fafb;
-  --surface: #ffffff;
-  --ink: #131a21;
-  --ink-soft: #4b5763;
-  --ink-faint: #8b97a3;
-  --line: #e4e9ee;
-  --line-soft: #eef2f5;
-  --accent: #0e7c86;
-  --accent-deep: #0a5b63;
-  --add: #1a7f37;   /* diff + */
-  --del: #c0392b;   /* diff - (used rarely) */
-  --code-bg: #22272e;
+  /* color: dark-first. Deep ink background, teal accent, warm amber second accent. */
+  --paper: #05080b;
+  --surface: #0f141a;
+  --surface-2: #0b1015;
+  --ink: #e8edf2;
+  --ink-soft: #b7c2cd;
+  --ink-faint: #8795a4;
+  --line: #1f2933;
+  --line-soft: #19212a;
+  --accent: #34c5c9;
+  --accent-deep: #7fe0e3;
+  --warm: #f2b35e;
+  --add: #56d68a;
+  --del: #ff8a92;
+  --code-bg: #0a0e12;
+  --on-accent: #04201f;
 
   /* type */
   --font-display: 'Space Grotesk', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
-  --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-body: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
 
   /* scale */
   --measure: 42rem;
   --gutter: clamp(1.25rem, 5vw, 2.5rem);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --paper: #0e1318;
-    --surface: #141b22;
-    --ink: #e8edf2;
-    --ink-soft: #a3b0bc;
-    --ink-faint: #6b7884;
-    --line: #232c35;
-    --line-soft: #1b232b;
-    --accent: #34b3bd;
-    --accent-deep: #5ccad3;
-    --add: #4ec96f;
-    --del: #e06a5c;
-    --code-bg: #11171d;
-  }
+  color-scheme: dark;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -63,7 +50,7 @@ html {
 
 body {
   margin: 0;
-  background: var(--paper);
+  background: var(--paper) url('/images/home/page-bg.webp') center top / cover no-repeat fixed;
   color: var(--ink);
   font-family: var(--font-body);
   font-size: 1.0625rem;
@@ -82,7 +69,7 @@ body {
 /* ---------- header ---------- */
 .site-header {
   border-bottom: 1px solid var(--line);
-  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  background: rgba(5, 8, 11, 0.86);
   backdrop-filter: saturate(1.2) blur(6px);
   position: sticky;
   top: 0;
@@ -484,7 +471,38 @@ a.cover-lg:hover { border-color: var(--accent); }
 .projects-strip .entry .gutter { color: var(--accent); }
 .list h2.section .all { float: right; color: var(--accent); text-decoration: none; }
 .list h2.section .all:hover { text-decoration: underline; }
-@media (prefers-color-scheme: dark) {
-  .btn, .btn:hover, .chip[aria-pressed='true'] { color: #06272a; }
-  .chip[aria-pressed='true'] span { color: rgba(6, 39, 42, 0.75); }
+.btn, .btn:hover, .chip[aria-pressed='true'] { color: var(--on-accent); }
+.chip[aria-pressed='true'] span { color: rgba(4, 32, 31, 0.75); }
+
+
+/* ============================================================
+   Redesign (2026-12): shared pieces
+   ============================================================ */
+@media (max-width: 760px) {
+  body { background-attachment: scroll; background-size: auto 900px; background-repeat: repeat-y; }
+}
+.wrap.xl { max-width: 77.5rem; }
+.site-header .wrap { max-width: 77.5rem; }
+.site-footer .wrap { max-width: 77.5rem; }
+.brand-mark { border: 1px solid #1f4448; }
+.nav { gap: 1.6rem; font-size: 0.85rem; align-items: center; }
+.nav a.cta {
+  color: var(--ink);
+  border: 1px solid #2c5d61;
+  border-radius: 10px;
+  padding: 0.55rem 0.95rem;
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+.nav a.cta:hover { border-color: var(--accent); color: var(--accent); }
+.nav a[aria-current='page'] { color: var(--accent); }
+.site-footer { background: rgba(5, 8, 11, 0.86); margin-top: 0; }
+/* inner pages sit on a readable panel over the page background */
+.article, .list, .hero { background: rgba(5, 8, 11, 0.55); }
+.prompt-label { font-family: var(--font-mono); font-size: 0.875rem; color: var(--accent); margin: 0 0 0.75rem; }
+@media (max-width: 640px) {
+  .site-header { position: static; }
+  .nav { gap: 0.9rem; }
+  .nav a.cta { white-space: nowrap; padding: 0.4rem 0.7rem; }
 }
