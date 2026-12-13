@@ -5,6 +5,7 @@ pubDate: 2026-12-13
 tags: ["network-automation", "nautobot", "observability", "demo"]
 status: demo
 demo: /demos/automation-dashboard/
+post: automation-people-can-see
 cover: /images/projects/automation-dashboard.jpg
 coverAlt: "The Automation Dashboard after a run: a full progress ring, a completed step list and the automation path from dashboard to config vault."
 featured: true
@@ -12,12 +13,11 @@ featured: true
 
 ## Why I built it
 
-People don't trust automation they can't see. A form, a spinner and "Job
-complete" is not enough for someone whose network the job just logged in to.
-So they keep doing it by hand.
-
-This dashboard shows the requester exactly what their automation is doing
-while it does it.
+People don't trust automation they can't see, so they keep doing the work by
+hand. This dashboard shows the requester exactly what their automation is doing
+while it does it. The idea came from Christian Adell's book
+[*Designing Network Automation at Scale*](https://designingnetworkautomation.com/).
+The [full write-up](/posts/automation-people-can-see/) covers the reasoning.
 
 ## What you'll see
 
