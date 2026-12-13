@@ -21,6 +21,27 @@ So I built a dashboard that answers them.
 **[You can launch the demo here](/demos/automation-dashboard/)**, and it runs in
 your browser.
 
+## This isn't just my opinion
+
+The numbers and the research point the same way.
+
+- The Network Automation Forum's
+  [2025 State of Network Automation survey](https://storage.googleapis.com/site-media-prod/meetings/NANOG95/5509/20251025_Grundemann_The_2025_State_v1.pdf)
+  (681 responses from 58 countries, presented at NANOG 95) found that 44% of
+  the barriers to automation were people problems: skills, organization and
+  culture. Only 10% were technical.
+- Raja Parasuraman and Victor Riley named the problem in 1997:
+  [disuse](https://journals.sagepub.com/doi/10.1518/001872097778543886),
+  automation that works but gets neglected or under-used. One of the factors
+  they list is how visible the automation's state is.
+- John Lee and Katrina See wrote the most-cited paper on
+  [trust in automation](https://pubmed.ncbi.nlm.nih.gov/15151155/) (2004).
+  People rely on automation through trust, and trust matters most when the
+  automation is too complex to understand completely.
+- The first of Nielsen Norman Group's usability heuristics is
+  [visibility of system status](https://www.nngroup.com/articles/visibility-system-status/):
+  keep users informed about what is going on, with timely feedback.
+
 ## Where the idea came from
 
 The push came from Christian Adell's book,
@@ -64,7 +85,9 @@ question anyone asks when something changes.
 
 ## The design decisions that mattered
 
-**Plain language first, raw detail one click away.** An error like
+**Plain language first, raw detail one click away.** This follows Nielsen
+Norman Group's [error-message guidelines](https://www.nngroup.com/articles/error-message-guidelines/):
+plain language, no jargon, and constructive advice. An error like
 `NetmikoAuthenticationException` means something to me. It means nothing to the
 person who requested the change. So each error card says it in plain English
 ("Couldn't log in to the upstream switch"), explains what that usually means,
